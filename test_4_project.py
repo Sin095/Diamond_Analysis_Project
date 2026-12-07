@@ -192,8 +192,8 @@ print(f"\nหลังทำความสะอาดเหลือ {len(df):
 
 
 # # 4.8 Correlation heatmap ของตัวแปรเชิงตัวเลข
-# num_cols = ["carat", "depth", "table", "price", "x", "y", "z"]
-# corr = df[num_cols].corr()          
+num_cols = ["carat", "depth", "table", "price", "x", "y", "z"]
+corr = df[num_cols].corr()          
 # print(corr)
 # # คำนวณ correlation ระหว่าง column ที่เลือกมา ---> ได้ dataframe แบบตารางเรียกว่า correlation matrix ที่สรุปค่าความสัมพันธ์เชิงเส้นของแต่ละ column ยิ่งมากใกล้ 1 คสพ.ยิ่งสูง
 # fig, ax = plt.subplots(figsize=(7.5, 6))
@@ -210,7 +210,7 @@ print(f"\nหลังทำความสะอาดเหลือ {len(df):
 # แต่ก็ไม่ต้องเอาคสพ. price กับ price น่ะนะ แล้วก็เรียงค่าจากมากไปน้อย ปัดทศนิยม 3 ตำแหน่ง แล้ว to_string() ตามเดิม
 # แล้วก็ได้มากันว่าตัวแปรที่สัมพันธ์กันกับราคามากที่สุดแล้วคือ carat แถมใกล้ 1 มากด้วย ไปในทางแปรผันตรง
 
-# df["price_per_carat"] = df["price"] / df["carat"]
+df["price_per_carat"] = df["price"] / df["carat"]
 # print(df)
 
 # 4.10 pairplot ของตัวแปรสำคัญ (สุ่มตัวอย่างเพื่อความเร็ว)
@@ -242,25 +242,50 @@ try:
 
     X = model_df[["log_carat", "cut", "color", "clarity", "depth", "table"]]    # x คือ feature(คุณสมบัติที่เราใช้ป้อนให้ model) เป็น dataframe เพราะเราใช้ [[]]
     y = np.log(model_df["price"])                                               # y คือ target(สิ่งที่เราต้องการให้ทำนาย) แล้วก็แปลง log ด้วยเช่นกัน
+    # แบ่งข้อมูลเป็นหมื่นๆแถวมาเป็นใช้สำหรับ train แล้วก็มีส่วนที่ test ด้วย เป็น 80 : 20
+    # train ก็เหมือนการให้ดูข้อสอบพร้อมเฉลยแล้วให้มันหาเอาว่าทำไมข้อนั้นๆตอบแบบนั้น ส่วน test ก็คือให้โจทย์มาทำ ไม่มีเฉลย
     X_train, X_test, y_train, y_test = train_test_split(
         X, y, test_size=0.2, random_state=42
     )
-    lr = LinearRegression().fit(X_train, y_train)
-    pred = lr.predict(X_test)
+    lr = LinearRegression().fit(X_train, y_train)               # สร้าง model LinearRegression แล้วให้เรียนรู้คสพ.ระหว่างคุณสมบัติต่างๆของเพชรกับราคาไว้ในแล้วเก็บ model ที่ฝึกเสร็จใน lr
+    pred = lr.predict(X_test)                                   # นำคุณสมบัติเพชร(ในชุดทดสอบ)ไปทำนายเก็บใน pred
 
-    print(f"R^2 (log price)       : {r2_score(y_test, pred):.4f}")
-    print(f"MAE (USD, แปลงกลับ)   : {mean_absolute_error(np.exp(y_test), np.exp(pred)):,.0f}")
+    print(f"R^2 (log price)       : {r2_score(y_test, pred):.4f}")                              
+    # r2 คือค่าที่บอกว่า model อธิบายความแปรปรวนของราคาได้ดีแค่ไหน 1 -> เป๊ะมาก perfect, 0.8 -> 80%, 0.5 -> 50%, 0 -> ไม่ดีกว่าทำนายด้วยค่าเฉลี่ยของชุดทดสอบ, ติดลบ -> แย่กว่าการทำนายด้วยค่าเฉลี่ย
+    # ซึ่งอันนี้ก็คือเอา y_test กับ pred มาเทียบกันนั่นเอง
+    print(f"MAE (USD, แปลงกลับ)   : {mean_absolute_error(np.exp(y_test), np.exp(pred)):,.0f}")   
+    # MAE คือค่าที่บอกว่าโดยเฉลี่ยแล้ว model ทำนายคลาดเคลื่อนจากราคาจริงเท่าไหร่ ซึ่งก็แค่ใช้เรื่องค่าเฉลี่ยของค่าความคลาดเคลื่อนเลย
+    # ก็เทียบกันดังเดิม แต่ต้องแปลงกลับเป็นตัวเลขจริงๆเดิมด้วยเพราะตอนนี้อย่าลืมว่าเป็น log อยู่ pred ที่ถูกคำนวณก็เช่นกัน เลยใช้ np.exp() ซึ่งก็คือ function กลับของ np.log()
     print("\nสัมประสิทธิ์ของแต่ละปัจจัย:")
-    for name, coef in zip(X.columns, lr.coef_):
-        print(f"  {name:<10}: {coef:+.4f}")
+    for name, coef in zip(X.columns, lr.coef_):   # lr.coef_ คือค่าสัมประสิทธิ์ที่ model เรียนรู้ได้(ความชันของแต่ละ feature นั้นๆ)
+        print(f"  {name:<10}: {coef:+.4f}")       # แสดงเครื่องหมาย +, - ทศนิยม4 ตำแหน่ง
 
     fig, ax = plt.subplots(figsize=(6, 6))
-    ax.scatter(np.exp(y_test), np.exp(pred), s=3, alpha=0.25, color="#4C72B0")
-    lim = [0, max(np.exp(y_test).max(), np.exp(pred).max())]
-    ax.plot(lim, lim, "r--", lw=1)
+    ax.scatter(np.exp(y_test), np.exp(pred), s=3, alpha=0.25, color="#4C72B0")   # matplotlib ทำกราฟ numpy แปลงกลับจาก log เป็น USD แกน x เป็นราคาจริงที่ใช้ test แกน y เป็นราคาที่ทำนาย
+    lim = [0, max(np.exp(y_test).max(), np.exp(pred).max())]                # กำหนดขอบเขตของกราฟโดยเลือกค่าสูงสุดระหว่างราคาจริงกับราคาที่ทำนาย
+    ax.plot(lim, lim, "r--", lw=1)                                          # สร้างประสีแดงเป็นเส้นอ้างอิงกรณีทำนายตรงกับราคาจริงพอดี ซึ่งก็ต้องมีความชันเป็น 1 นั่นเอง(เพราะแกน x เท่ากับแกน y แบบ 1 ต่อ 1 ในกรณีที่ถูก) lw คือความหนาของเส้น
+    # เหนือประแดง คือทำนายสูงกว่าราคาจริง อีกแบบก็ตรงข้าม ถ้าห่างมากแสดงว่าคลาดเคลื่อนมาก
     ax.set_xlabel("Actual Price")
     ax.set_ylabel("Predicted Price")
     ax.set_title("Actual vs Predicted Price")
     # save(fig, "11_actual_vs_predicted.png")
+    # plt.show()
+    plt.close('all')
 except ImportError:
     print("ไม่พบ scikit-learn -> ข้ามส่วนโมเดล (pip install scikit-learn)")
+
+# ------------------------------------------------------------------
+# 6) สรุปข้อค้นพบ (Key Insights)
+# ------------------------------------------------------------------
+r_carat = corr.loc["carat", "price"]             
+# ดึงค่า correlation ระหว่าง carat กับ price ที่ทำไว้ตั้งแต่ตอนทำกราฟ
+best_cut = df.groupby("cut", observed=True)["price"].mean().idxmax()
+# คำนวณค่าราคาเฉลี่ยแยกตาม cut แล้ว idxmax() ก็คืนชื่อกลุ่มที่มีค่าเฉลี่ยสูงที่สุด
+best_clarity = df.groupby("clarity", observed=True)["price"].mean().idxmax()
+# same
+print(f"- carat มีความสัมพันธ์กับราคาสูงสุด (r = {r_carat:.2f}) และความสัมพันธ์ไม่เป็นเส้นตรง")
+print(f"- cut ที่ราคาเฉลี่ยสูงสุดคือ '{best_cut}' (ซึ่งไม่ใช่ Ideal เพราะเพชรชั้นเกรดต่ำมักมีขนาดใหญ่กว่า)")
+print(f"- clarity ที่ราคาเฉลี่ยสูงสุดคือ '{best_clarity}'")
+ppc_clarity = df.groupby("clarity", observed=True)["price_per_carat"].mean()
+print(f"- ราคาต่อ carat ต่ำสุดอยู่ที่ clarity '{ppc_clarity.idxmin()}' ({ppc_clarity.min():,.0f} USD/carat) ขณะที่ cut และ color ต่างกันไม่มากนัก")
+print("- ราคาเฉลี่ยรวมของแต่ละ cut/color/clarity ถูกบิดเบือนด้วยขนาด (carat) จึงควรเทียบแบบควบคุม carat เช่น ใน price per carat หรือโมเดลถดถอย")
